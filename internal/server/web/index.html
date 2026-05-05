@@ -1,0 +1,48 @@
+<!doctype html>
+<html>
+  <head>
+    <style>
+      html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
+      #v { width: 100vw; height: 100vh; object-fit: contain; background: #000; }
+    </style>
+  </head>
+  <body>
+    <video id="v" autoplay playsinline muted></video>
+
+    <script>
+      const v = document.getElementById("v");
+      v.addEventListener("dblclick", () => {
+        if (document.fullscreenElement) document.exitFullscreen();
+        else v.requestFullscreen();
+      });
+
+      (async () => {
+        const pc = new RTCPeerConnection();
+
+        pc.addTransceiver("video", { direction: "recvonly" });
+
+        pc.ontrack = (e) => {
+          v.srcObject = e.streams[0];
+        };
+
+        const offer = await pc.createOffer();
+        await pc.setLocalDescription(offer);
+
+        await new Promise((resolve) => {
+          if (pc.iceGatheringState === "complete") return resolve();
+          pc.addEventListener("icegatheringstatechange", () => {
+            if (pc.iceGatheringState === "complete") resolve();
+          });
+        });
+
+        const res = await fetch("/offer", {
+          method: "POST",
+          body: JSON.stringify(pc.localDescription),
+        });
+
+        const answer = await res.json();
+        await pc.setRemoteDescription(answer);
+      })();
+    </script>
+  </body>
+</html>
